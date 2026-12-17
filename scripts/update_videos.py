@@ -25,12 +25,7 @@ def api_get(resource, **params):
     return response.json()
 
 
-def utc_day_bounds(day):
-    start = datetime.combine(day, datetime.min.time(), tzinfo=timezone.utc)
-    return start, start + timedelta(days=1)
-
-
-def update_from_rss(target, upload_date):
+def latest_playlist_video():
     response = requests.get(
         RSS_URL,
         params={"playlist_id": PLAYLIST_ID},
@@ -40,117 +35,107 @@ def update_from_rss(target, upload_date):
     response.raise_for_status()
     root = ET.fromstring(response.content)
     namespaces = {"atom": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
-    entry = next(
-        (
-            item for item in root.findall("atom:entry", namespaces)
-            if item.findtext("atom:published", "", namespaces).startswith(upload_date.isoformat())
-        ),
-        None,
-    )
-    if entry is None:
-        print(f"No playlist video was uploaded on {upload_date.isoformat()} (UTC) for {target.isoformat()}; leaving {DATA} unchanged.")
-        return
+    videos = []
+    for entry in root.findall("atom:entry", namespaces):
+        video_id = entry.findtext("yt:videoId", "", namespaces)
+        published_at = entry.findtext("atom:published", "", namespaces)
+        if not video_id or not published_at:
+            continue
+        try:
+            published = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if published.tzinfo is None:
+            published = published.replace(tzinfo=timezone.utc)
+        videos.append(
+            {
+                "id": video_id,
+                "title": entry.findtext("atom:title", "", namespaces),
+                "publishedAt": published_at,
+                "published": published,
+            }
+        )
+    if not videos:
+        raise RuntimeError("YouTube RSS returned no playable videos for the Full Tank playlist")
+    return max(videos, key=lambda video: video["published"])
 
-    video_id = entry.findtext("yt:videoId", "", namespaces)
-    title = entry.findtext("atom:title", "", namespaces)
-    published_at = entry.findtext("atom:published", "", namespaces)
-    DATA.write_text(json.dumps({
-        "date": target.isoformat(),
-        "uploadedDate": upload_date.isoformat(),
-        "video": {"id": video_id, "title": title, "description": "", "uploadedAt": published_at},
-        "comments": [],
-        "source": f"https://www.youtube.com/watch?v={video_id}",
-        "playlist": f"https://www.youtube.com/playlist?list={PLAYLIST_ID}",
-    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Updated {DATA} from the YouTube playlist RSS feed for {target.isoformat()}")
+
+def utc_day_bounds(day):
+    start = datetime.combine(day, datetime.min.time(), tzinfo=timezone.utc)
+    return start, start + timedelta(days=1)
 
 
 def main():
     target = date.fromisoformat(os.getenv("VIDEO_DATE", datetime.now(timezone.utc).date().isoformat()))
-    upload_date = target - timedelta(days=1)
-    if not os.environ.get("YOUTUBE_API_KEY"):
-        update_from_rss(target, upload_date)
-        return
-
-    start, end = utc_day_bounds(upload_date)
-
-    matching_item = None
-    video_details = None
-    page_token = None
-    while not matching_item:
-        params = {"part": "snippet,contentDetails", "playlistId": PLAYLIST_ID, "maxResults": 50}
-        if page_token:
-            params["pageToken"] = page_token
-        playlist = api_get("playlistItems", **params)
-        video_ids = [item["contentDetails"]["videoId"] for item in playlist.get("items", [])]
-        if video_ids:
-            details = api_get("videos", part="snippet", id=",".join(video_ids))
-            details_by_id = {item["id"]: item for item in details.get("items", [])}
-            for item in playlist.get("items", []):
-                candidate = details_by_id.get(item["contentDetails"]["videoId"])
-                if candidate and candidate["snippet"].get("publishedAt", "").startswith(upload_date.isoformat()):
-                    matching_item = item
-                    video_details = candidate
-                    break
-        page_token = playlist.get("nextPageToken")
-        if not page_token:
-            break
-    if not matching_item:
-        print(f"No playlist video was uploaded on {upload_date.isoformat()} (UTC) for {target.isoformat()}; leaving {DATA} unchanged.")
-        return
-
-    snippet = video_details["snippet"]
-    video_id = matching_item["contentDetails"]["videoId"]
+    latest = latest_playlist_video()
+    video_id = latest["id"]
+    title = latest["title"]
+    uploaded_at = latest["publishedAt"]
+    description = ""
     comments = []
-    try:
-        page_token = None
-        while True:
-            params = {
-                "part": "snippet",
-                "videoId": video_id,
-                "maxResults": 100,
-                "order": "time",
-            }
-            if page_token:
-                params["pageToken"] = page_token
-            response = api_get("commentThreads", **params)
-            reached_older_comments = False
-            for item in response.get("items", []):
-                comment = item["snippet"]["topLevelComment"]["snippet"]
-                published_at = comment.get("publishedAt", "")
-                if start.isoformat() <= published_at < end.isoformat():
-                    comments.append(
-                        {
-                            "author": comment.get("authorDisplayName", ""),
-                            "text": comment.get("textDisplay", ""),
-                            "publishedAt": published_at,
-                        }
-                    )
-                if published_at < start.isoformat():
-                    reached_older_comments = True
-            if reached_older_comments or not response.get("nextPageToken"):
-                break
-            page_token = response["nextPageToken"]
-    except requests.HTTPError as error:
-        if error.response is None or error.response.status_code != 403:
-            raise
+
+    if os.environ.get("YOUTUBE_API_KEY"):
+        details = api_get("videos", part="snippet", id=video_id)
+        item = next((item for item in details.get("items", []) if item.get("id") == video_id), None)
+        if item is None:
+            raise RuntimeError(f"YouTube API returned no details for latest playlist video {video_id}")
+        snippet = item["snippet"]
+        title = snippet.get("title", title)
+        description = snippet.get("description", "")
+        uploaded_at = snippet.get("publishedAt", uploaded_at)
+        published = datetime.fromisoformat(uploaded_at.replace("Z", "+00:00"))
+        if published.tzinfo is None:
+            published = published.replace(tzinfo=timezone.utc)
+        start, end = utc_day_bounds(published.date())
+
+        try:
+            page_token = None
+            while True:
+                params = {
+                    "part": "snippet",
+                    "videoId": video_id,
+                    "maxResults": 100,
+                    "order": "time",
+                }
+                if page_token:
+                    params["pageToken"] = page_token
+                response = api_get("commentThreads", **params)
+                reached_older_comments = False
+                for comment_item in response.get("items", []):
+                    comment = comment_item["snippet"]["topLevelComment"]["snippet"]
+                    published_at = comment.get("publishedAt", "")
+                    if start.isoformat() <= published_at < end.isoformat():
+                        comments.append(
+                            {
+                                "author": comment.get("authorDisplayName", ""),
+                                "text": comment.get("textDisplay", ""),
+                                "publishedAt": published_at,
+                            }
+                        )
+                    if published_at < start.isoformat():
+                        reached_older_comments = True
+                if reached_older_comments or not response.get("nextPageToken"):
+                    break
+                page_token = response["nextPageToken"]
+        except requests.HTTPError as error:
+            if error.response is None or error.response.status_code != 403:
+                raise
 
     payload = {
         "date": target.isoformat(),
-        "uploadedDate": upload_date.isoformat(),
+        "uploadedDate": uploaded_at[:10],
         "video": {
             "id": video_id,
-            "title": snippet.get("title", ""),
-            "description": snippet.get("description", ""),
-            "uploadedAt": snippet.get("publishedAt", ""),
+            "title": title,
+            "description": description,
+            "uploadedAt": uploaded_at,
         },
         "comments": comments,
         "source": f"https://www.youtube.com/watch?v={video_id}",
         "playlist": f"https://www.youtube.com/playlist?list={PLAYLIST_ID}",
     }
     DATA.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Updated {DATA} for {target.isoformat()} using video uploaded on {upload_date.isoformat()} (UTC)")
-    print(f"Comments from that date: {len(comments)}")
+    print(f"Updated {DATA} with the latest playlist video: {title} ({video_id})")
 
 
 if __name__ == "__main__":

@@ -6,8 +6,8 @@
  *   1. Per-region override in data/location-content.json (or the configured
  *      aggregation endpoint, which PrayerLocationContent.load() already
  *      consults and merges in).
- *   2. Live API fetch (bible-api.com for verse/gospel text, YouTube RSS for the
- *      video, reflection.md for the reflection).
+ *   2. Live API fetch (bible-api.com for verse/gospel text and reflection.md
+ *      for the reflection), plus the generated static Full Tank video data.
  *   3. Static data/*.json or reflection.md as the offline fallback.
  *
  * On any failure, the function returns whatever the next layer produces; the
@@ -15,10 +15,7 @@
  * the page still renders something. */
 window.DailyContent = (() => {
   const BIBLE_API = 'https://bible-api.com/';
-  const YOUTUBE_RSS = 'https://www.youtube.com/feeds/videos.xml';
-  const PLAYLIST_ID = 'PLA_KgzimUIuXyOcP5WtOYLwdCogSXYdgz';
   const CACHE_PREFIX = 'daily-content:v2:';
-  const VIDEO_LOOKBACK_HOURS = 36;
 
   function cacheKey(kind, date, region) {
     return `${CACHE_PREFIX}${kind}:${region || 'global'}:${date}`;
@@ -120,52 +117,10 @@ window.DailyContent = (() => {
     return { reflect, prayer, saint };
   }
 
-  function parseRssEntries(xmlText) {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(xmlText, 'application/xml');
-    if (doc.querySelector('parsererror')) throw new Error('YouTube RSS parse error');
-    const entries = [...doc.getElementsByTagName('entry')];
-    return entries.map((entry) => {
-      const videoId = entry.getElementsByTagNameNS('http://www.youtube.com/xml/schemas/2015', 'videoId')[0]?.textContent || '';
-      const title = entry.getElementsByTagName('title')[0]?.textContent || '';
-      const published = entry.getElementsByTagName('published')[0]?.textContent || '';
-      const link = entry.getElementsByTagName('link')[0]?.getAttribute('href') || (videoId ? `https://www.youtube.com/watch?v=${videoId}` : '');
-      return {videoId, title, published, link};
-    });
-  }
-
-  function pickVideoForToday(entries, now) {
-    if (!entries.length) return null;
-    const cutoff = now.getTime() - VIDEO_LOOKBACK_HOURS * 60 * 60 * 1000;
-    const recent = entries
-      .map((entry) => ({entry, when: new Date(entry.published).getTime()}))
-      .filter((row) => !Number.isNaN(row.when) && row.when <= now.getTime() && row.when >= cutoff)
-      .sort((a, b) => b.when - a.when);
-    return (recent[0] && recent[0].entry) || entries[0];
-  }
-
   async function getContext(now) {
     const location = await PrayerLocationContent.load();
     const date = todayISO(now, location.timeZone);
     return {now: now || new Date(), date, location};
-  }
-
-  async function fetchVideoFromRss(now) {
-    const url = `${YOUTUBE_RSS}?playlist_id=${encodeURIComponent(PLAYLIST_ID)}`;
-    const response = await fetch(url, {headers: {Accept: 'application/atom+xml'}, cache: 'no-store'});
-    if (!response.ok) throw new Error(`YouTube RSS ${response.status}`);
-    const xml = await response.text();
-    const entries = parseRssEntries(xml);
-    const entry = pickVideoForToday(entries, now);
-    if (!entry || !entry.videoId) throw new Error('YouTube RSS returned no playable entry');
-    return {
-      id: entry.videoId,
-      title: entry.title,
-      description: '',
-      uploadedAt: entry.published,
-      source: entry.link,
-      playlist: `https://www.youtube.com/playlist?list=${PLAYLIST_ID}`,
-    };
   }
 
   /* Public API */
@@ -313,20 +268,11 @@ window.DailyContent = (() => {
     }
 
     try {
-      const live = await fetchVideoFromRss(context.now);
-      const result = Object.assign({date: today}, live);
-      writeCache('video', today, location.region, result);
-      return result;
-    } catch (error) {
-      console.warn('DailyContent.getVideo: live RSS failed, falling back to static', error);
-    }
-
-    try {
       const fallback = await fetchStaticJson('data/videos.json');
-      if (fallback.date !== today) throw new Error(`Video data is dated ${fallback.date || 'unknown'}`);
       const video = fallback.video || {};
+      if (!video.id) throw new Error('Full Tank video data does not contain a video ID');
       const result = {
-        id: video.id || '',
+        id: video.id,
         title: video.title || '',
         source: fallback.source || (video.id ? `https://www.youtube.com/watch?v=${video.id}` : ''),
         date: today,
