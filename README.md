@@ -41,7 +41,7 @@ Live sources used by `daily-content.js`:
 When the live sources are unreachable, the module falls back to the static `data/*.json` files, then to a placeholder string, so the page always renders something.
 
 ## Date-specific Full Tank videos
-The daily workflow refreshes `data/videos.json` with recent playable items from the Full Tank YouTube playlist. The Videos page selects a video whose upload date matches the visitor's local calendar date; it does not substitute the newest video from a different date. YouTube's RSS feed is fetched server-side to avoid browser cross-origin restrictions.
+The daily workflow refreshes `data/videos.json` with recent playable items from the Full Tank YouTube playlist. The Videos page uses weekday labels in Full Tank titles to determine their intended date in the visitor's time zone, accounting for uploads posted the evening before. It does not substitute the newest video from a different date. YouTube's RSS feed is fetched server-side to avoid browser cross-origin restrictions.
 
 The dedicated `.github/workflows/update-arun-gogna-video.yml` workflow refreshes `data/arun-gogna-video.json` from the latest uploads listed on Arun Gogna's YouTube channel page each day. Livestreams are skipped so the Videos page shows the channel's latest regular video upload.
 

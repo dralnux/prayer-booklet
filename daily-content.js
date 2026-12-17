@@ -16,6 +16,7 @@
 window.DailyContent = (() => {
   const BIBLE_API = 'https://bible-api.com/';
   const CACHE_PREFIX = 'daily-content:v2:';
+  const WEEKDAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 
   function cacheKey(kind, date, region) {
     return `${CACHE_PREFIX}${kind}:${region || 'global'}:${date}`;
@@ -62,6 +63,23 @@ window.DailyContent = (() => {
 
   function isForDate(content, date) {
     return content && content.date === date;
+  }
+
+  function videoContentDate(video, timeZone) {
+    const uploadedAt = new Date(video.uploadedAt);
+    if (Number.isNaN(uploadedAt.getTime())) return '';
+    const uploadedDate = todayISO(uploadedAt, timeZone);
+    const weekdayMatch = (video.title || '').match(/\bFULLTANK\s+(SUNDAY|MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY)\b/i);
+    if (!weekdayMatch) return uploadedDate;
+
+    const uploadedDay = new Date(`${uploadedDate}T00:00:00Z`).getUTCDay();
+    const contentDay = WEEKDAYS.indexOf(weekdayMatch[1].toUpperCase());
+    const daysAhead = (contentDay - uploadedDay + WEEKDAYS.length) % WEEKDAYS.length;
+    if (daysAhead > 1) return '';
+
+    const contentDate = new Date(`${uploadedDate}T00:00:00Z`);
+    contentDate.setUTCDate(contentDate.getUTCDate() + daysAhead);
+    return contentDate.toISOString().slice(0, 10);
   }
 
   function passageUrl(reference, translation) {
@@ -277,9 +295,9 @@ window.DailyContent = (() => {
         const publishedAt = uploadedAt.getTime();
         return !Number.isNaN(publishedAt)
           && publishedAt <= currentTime.getTime()
-          && todayISO(uploadedAt, location.timeZone) === today;
+          && videoContentDate(candidate, location.timeZone) === today;
       });
-      if (!video) throw new Error(`No Full Tank video was uploaded on ${today} in ${location.timeZone || 'the local time zone'}`);
+      if (!video) throw new Error(`No Full Tank video is scheduled for ${today} in ${location.timeZone || 'the local time zone'}`);
       const result = {
         id: video.id,
         title: video.title || '',
