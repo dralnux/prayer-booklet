@@ -25,7 +25,7 @@ def api_get(resource, **params):
     return response.json()
 
 
-def latest_playlist_video():
+def playlist_videos():
     response = requests.get(
         RSS_URL,
         params={"playlist_id": PLAYLIST_ID},
@@ -57,7 +57,7 @@ def latest_playlist_video():
         )
     if not videos:
         raise RuntimeError("YouTube RSS returned no playable videos for the Full Tank playlist")
-    return max(videos, key=lambda video: video["published"])
+    return sorted(videos, key=lambda video: video["published"], reverse=True)
 
 
 def utc_day_bounds(day):
@@ -66,8 +66,8 @@ def utc_day_bounds(day):
 
 
 def main():
-    target = date.fromisoformat(os.getenv("VIDEO_DATE", datetime.now(timezone.utc).date().isoformat()))
-    latest = latest_playlist_video()
+    videos = playlist_videos()
+    latest = videos[0]
     video_id = latest["id"]
     title = latest["title"]
     uploaded_at = latest["publishedAt"]
@@ -83,6 +83,7 @@ def main():
         title = snippet.get("title", title)
         description = snippet.get("description", "")
         uploaded_at = snippet.get("publishedAt", uploaded_at)
+        latest.update({"title": title, "description": description, "publishedAt": uploaded_at})
         published = datetime.fromisoformat(uploaded_at.replace("Z", "+00:00"))
         if published.tzinfo is None:
             published = published.replace(tzinfo=timezone.utc)
@@ -122,7 +123,6 @@ def main():
                 raise
 
     payload = {
-        "date": target.isoformat(),
         "uploadedDate": uploaded_at[:10],
         "video": {
             "id": video_id,
@@ -130,6 +130,16 @@ def main():
             "description": description,
             "uploadedAt": uploaded_at,
         },
+        "videos": [
+            {
+                "id": video["id"],
+                "title": video["title"],
+                "description": video.get("description", ""),
+                "uploadedAt": video["publishedAt"],
+                "source": f"https://www.youtube.com/watch?v={video['id']}",
+            }
+            for video in videos
+        ],
         "comments": comments,
         "source": f"https://www.youtube.com/watch?v={video_id}",
         "playlist": f"https://www.youtube.com/playlist?list={PLAYLIST_ID}",

@@ -1,5 +1,4 @@
 {
-  "date": "2026-12-17",
   "uploadedDate": "2026-12-17",
   "video": {
     "id": "IDr2HmVSUFg",
@@ -7,6 +6,113 @@
     "description": "",
     "uploadedAt": "2026-12-17T15:16:00+00:00"
   },
+  "videos": [
+    {
+      "id": "IDr2HmVSUFg",
+      "title": "FULLTANK FRIDAY: Sometimes the Most Spiritual Thing You Can Do Is Sleep!",
+      "description": "",
+      "uploadedAt": "2026-12-17T15:16:00+00:00",
+      "source": "https://www.youtube.com/watch?v=IDr2HmVSUFg"
+    },
+    {
+      "id": "ogd6YHPadBY",
+      "title": "FULLTANK THURSDAY: If Your Parents Made Mistakes, Do This...",
+      "description": "",
+      "uploadedAt": "2026-12-17T06:28:15+00:00",
+      "source": "https://www.youtube.com/watch?v=ogd6YHPadBY"
+    },
+    {
+      "id": "HkgW5Ek-LDk",
+      "title": "FULLTANK WEDNESDAY: Do You Want God To Be An Action Movie Star?",
+      "description": "",
+      "uploadedAt": "2026-12-15T16:12:09+00:00",
+      "source": "https://www.youtube.com/watch?v=HkgW5Ek-LDk"
+    },
+    {
+      "id": "O6a_H2yD1Y8",
+      "title": "FULLTANK TUESDAY: Are You Disobeying God But Want To Change?",
+      "description": "",
+      "uploadedAt": "2026-12-15T08:51:06+00:00",
+      "source": "https://www.youtube.com/watch?v=O6a_H2yD1Y8"
+    },
+    {
+      "id": "xqR07CqIvWE",
+      "title": "FULLTANK MONDAY: You’re Not In Control Of The Universe",
+      "description": "",
+      "uploadedAt": "2026-12-14T02:06:25+00:00",
+      "source": "https://www.youtube.com/watch?v=xqR07CqIvWE"
+    },
+    {
+      "id": "puT4bBZV9Fc",
+      "title": "FULLTANK SUNDAY: When Nothing Is Happening, God Is Working",
+      "description": "",
+      "uploadedAt": "2026-12-12T15:42:18+00:00",
+      "source": "https://www.youtube.com/watch?v=puT4bBZV9Fc"
+    },
+    {
+      "id": "INT5IAxxmnI",
+      "title": "FULLTANK SATURDAY: Don't Give Up Just Because Nobody Appreciates You",
+      "description": "",
+      "uploadedAt": "2026-12-11T17:54:52+00:00",
+      "source": "https://www.youtube.com/watch?v=INT5IAxxmnI"
+    },
+    {
+      "id": "47SvmGHRa2o",
+      "title": "FULLTANK FRIDAY: Are You Addicted to Complaining?",
+      "description": "",
+      "uploadedAt": "2026-12-10T13:45:30+00:00",
+      "source": "https://www.youtube.com/watch?v=47SvmGHRa2o"
+    },
+    {
+      "id": "9tgI2Jux4uw",
+      "title": "FULLTANK THURSDAY: The Greatest Leaders Know When to Disappear",
+      "description": "",
+      "uploadedAt": "2026-12-09T13:15:27+00:00",
+      "source": "https://www.youtube.com/watch?v=9tgI2Jux4uw"
+    },
+    {
+      "id": "ilfUgFnjG1c",
+      "title": "FULLTANK WEDNESDAY: Stop Pretending You're Strong All the Time!",
+      "description": "",
+      "uploadedAt": "2026-12-08T13:33:29+00:00",
+      "source": "https://www.youtube.com/watch?v=ilfUgFnjG1c"
+    },
+    {
+      "id": "P_35eRVDJF8",
+      "title": "FULLTANK TUESDAY: Do You Want More Blessings? Do This.",
+      "description": "",
+      "uploadedAt": "2026-12-07T14:03:43+00:00",
+      "source": "https://www.youtube.com/watch?v=P_35eRVDJF8"
+    },
+    {
+      "id": "IurmPhMMU7Y",
+      "title": "FULLTANK MONDAY: Stop Carrying Your Burdens Alone",
+      "description": "",
+      "uploadedAt": "2026-12-06T14:44:12+00:00",
+      "source": "https://www.youtube.com/watch?v=IurmPhMMU7Y"
+    },
+    {
+      "id": "C_MjaafKUvA",
+      "title": "FULLTANK SUNDAY: God Cannot Fill What You Don’t Empty",
+      "description": "",
+      "uploadedAt": "2026-12-05T15:39:35+00:00",
+      "source": "https://www.youtube.com/watch?v=C_MjaafKUvA"
+    },
+    {
+      "id": "wFkPw1ybI60",
+      "title": "FULLTANK SATURDAY: News Flash: You're More Qualified Than You Think!",
+      "description": "",
+      "uploadedAt": "2026-12-04T13:41:00+00:00",
+      "source": "https://www.youtube.com/watch?v=wFkPw1ybI60"
+    },
+    {
+      "id": "zpcdY_mX3Ts",
+      "title": "FULLTANK FRIDAY: What is your wound?",
+      "description": "",
+      "uploadedAt": "2026-12-03T16:13:42+00:00",
+      "source": "https://www.youtube.com/watch?v=zpcdY_mX3Ts"
+    }
+  ],
   "comments": [],
   "source": "https://www.youtube.com/watch?v=IDr2HmVSUFg",
   "playlist": "https://www.youtube.com/playlist?list=PLA_KgzimUIuXyOcP5WtOYLwdCogSXYdgz"

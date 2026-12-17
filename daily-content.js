@@ -256,29 +256,38 @@ window.DailyContent = (() => {
 
   async function getVideo(now) {
     const context = await getContext(now);
-    const {date: today, location} = context;
-    const cached = readCache('video', today, location.region);
+    const {date: today, location, now: currentTime} = context;
+    const videoCacheScope = `${location.region}:${location.timeZone || 'UTC'}`;
+    const cached = readCache('video', today, videoCacheScope);
     if (cached) return cached;
 
     const regionOverride = (location.content && location.content.video) || null;
     if (isForDate(regionOverride, today) && regionOverride.id) {
       const result = {id: regionOverride.id, title: regionOverride.title || '', source: `https://www.youtube.com/watch?v=${regionOverride.id}`, date: today};
-      writeCache('video', today, location.region, result);
+      writeCache('video', today, videoCacheScope, result);
       return result;
     }
 
     try {
       const fallback = await fetchStaticJson('data/videos.json');
-      const video = fallback.video || {};
-      if (!video.id) throw new Error('Full Tank video data does not contain a video ID');
+      const candidates = Array.isArray(fallback.videos) ? fallback.videos : [fallback.video || {}];
+      const video = candidates.find(candidate => {
+        if (!candidate.id || !candidate.uploadedAt) return false;
+        const uploadedAt = new Date(candidate.uploadedAt);
+        const publishedAt = uploadedAt.getTime();
+        return !Number.isNaN(publishedAt)
+          && publishedAt <= currentTime.getTime()
+          && todayISO(uploadedAt, location.timeZone) === today;
+      });
+      if (!video) throw new Error(`No Full Tank video was uploaded on ${today} in ${location.timeZone || 'the local time zone'}`);
       const result = {
         id: video.id,
         title: video.title || '',
-        source: fallback.source || (video.id ? `https://www.youtube.com/watch?v=${video.id}` : ''),
+        source: video.source || (video.id ? `https://www.youtube.com/watch?v=${video.id}` : ''),
         date: today,
-        uploadedDate: fallback.uploadedDate || '',
+        uploadedDate: today,
       };
-      writeCache('video', today, location.region, result);
+      writeCache('video', today, videoCacheScope, result);
       return result;
     } catch (error) {
       console.warn('DailyContent.getVideo: static fallback failed', error);

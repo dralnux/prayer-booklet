@@ -35,23 +35,23 @@ Upload the contents of this folder while preserving the hidden `.github` directo
 Live sources used by `daily-content.js`:
 
 - `https://bible-api.com/{passage}?translation=kjv` — public-domain King James text for the verse and Gospel. The reference for the day comes from `data/daily-gospel.json` and `data/daily-verse.json`, so the same liturgical reference is rendered each day.
-- `data/videos.json` — the Full Tank video selected by the daily updater from the YouTube playlist RSS feed. YouTube's RSS feed is fetched server-side because browsers cannot read it cross-origin.
+- `data/videos.json` — recent Full Tank playlist uploads selected by the visitor's local calendar date. YouTube's RSS feed is fetched server-side because browsers cannot read it cross-origin.
 - `reflect.md` — parsed for the `## Month D, YYYY` section that matches today.
 
 When the live sources are unreachable, the module falls back to the static `data/*.json` files, then to a placeholder string, so the page always renders something.
 
 ## Date-specific Full Tank videos
-The daily workflow refreshes `data/videos.json` from the newest playable item in the Full Tank YouTube playlist. The Videos page reads this generated file instead of requesting YouTube's RSS feed in the browser, which avoids YouTube's cross-origin restrictions.
+The daily workflow refreshes `data/videos.json` with recent playable items from the Full Tank YouTube playlist. The Videos page selects a video whose upload date matches the visitor's local calendar date; it does not substitute the newest video from a different date. YouTube's RSS feed is fetched server-side to avoid browser cross-origin restrictions.
 
 The dedicated `.github/workflows/update-arun-gogna-video.yml` workflow refreshes `data/arun-gogna-video.json` from the latest uploads listed on Arun Gogna's YouTube channel page each day. Livestreams are skipped so the Videos page shows the channel's latest regular video upload.
 
 ```sh
-VIDEO_DATE=2026-08-23 python3 scripts/update_videos.py
+python3 scripts/update_videos.py
 ```
 
 The updater does not require an API key. With the optional `YOUTUBE_API_KEY`, it also adds video details and top-level comments published on the upload date. Keep the API key out of the repository.
 
-The workflow `.github/workflows/update-arun-gogna-video.yml` checks Arun Gogna's channel daily at 03:10 UTC and can also be started manually. It runs separately from the other daily content jobs. The updater fails explicitly if YouTube's channel page or video metadata cannot be read, rather than silently keeping stale data. GitHub Actions must be enabled and have write access to the repository to publish refreshed data. The workflow `.github/workflows/update-daily-content.yml` separately updates the site's other daily content, including the Full Tank video. The updater uses UTC for its target date, while `daily-content.js` uses the visitor's browser time zone for the displayed day and cache boundary. Add the YouTube key as the repository secret `YOUTUBE_API_KEY` to include Full Tank video details and comments. If GitHub Actions is disabled or cannot push, the browser uses the most recent generated records.
+The workflow `.github/workflows/update-arun-gogna-video.yml` checks Arun Gogna's channel daily at 03:10 UTC and can also be started manually. It runs separately from the other daily content jobs. The updater fails explicitly if YouTube's channel page or video metadata cannot be read, rather than silently keeping stale data. GitHub Actions must be enabled and have write access to the repository to publish refreshed data. The workflow `.github/workflows/update-daily-content.yml` separately updates the site's other daily content, including the Full Tank video. `daily-content.js` selects Full Tank uploads using the visitor's browser time zone. Add the YouTube key as the repository secret `YOUTUBE_API_KEY` to include Full Tank video details and comments. If GitHub Actions is disabled or cannot push, the browser uses the most recent generated records.
 
 
 ## Daily Gospel image
