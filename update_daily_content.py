@@ -4,10 +4,34 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 ROOT=Path(__file__).resolve().parents[1]; DATA=ROOT/"data"; DATA.mkdir(exist_ok=True)
 H={"User-Agent":"Catholic-Prayers-GitHub-Action/1.0"}
-def html_text(url):
+def html_page(url):
  r=requests.get(url,headers=H,timeout=30); r.raise_for_status()
- return BeautifulSoup(r.text,"html.parser").get_text(" ",strip=True)
+ return r.text
+def html_text(url): return BeautifulSoup(html_page(url),"html.parser").get_text(" ",strip=True)
 def clean(s): return re.sub(r"\s+"," ",s or "").strip()
+def parse_verse_of_day(page,ds):
+ soup=BeautifulSoup(page,"html.parser")
+ date_tag=soup.find("time",attrs={"datetime":ds})
+ if date_tag is None: raise RuntimeError(f"Bible.com page does not contain today's date: {ds}")
+ section=date_tag.find_parent("section")
+ if section is None: raise RuntimeError("Could not find today's Verse of the Day section")
+ ref_re=re.compile(r"((?:[1-3]\s+)?[A-Za-z]+(?:\s+[A-Za-z]+)*)\s+(\d+:\d+(?:-\d+)?)")
+ ref_tag=None; rm=None
+ for p in section.find_all("p"):
+  rm=ref_re.fullmatch(clean(p.get_text(" ",strip=True)))
+  if rm:
+   ref_tag=p
+   break
+ if not rm: raise RuntimeError("Could not find today's Verse of the Day reference")
+ paragraphs=section.find_all("p")
+ ref_index=paragraphs.index(ref_tag)
+ text_tag=paragraphs[ref_index+1] if ref_index+1<len(paragraphs) else None
+ vtext=clean(text_tag.get_text(" ",strip=True)) if text_tag else ""
+ if not vtext: raise RuntimeError("Could not find today's Verse of the Day text")
+ link=section.find("a",href=re.compile(r"/bible/"))
+ tm=re.search(r"\.([A-Z0-9]+)(?:[?#].*)?$",link["href"]) if link else None
+ if not tm: raise RuntimeError("Could not find today's Verse of the Day translation")
+ return f"{clean(rm.group(1))} {rm.group(2)}",tm.group(1),vtext
 d=date.fromisoformat(os.getenv("CONTENT_DATE", datetime.now(timezone.utc).date().isoformat())); ds=d.isoformat()
 
 # 1) Vatican News supplies the official liturgical Gospel reference for the date.
@@ -32,19 +56,7 @@ if not gtext: raise RuntimeError("Bible API returned no Gospel text")
 },ensure_ascii=False,indent=2),encoding="utf-8")
 
 # 3) Bible.com Verse of the Day
-bu="https://www.bible.com/verse-of-the-day"; bs=html_text(bu)
-dm=re.search(rf"{d.strftime('%B')}\s+{d.day},\s+{d.year}",bs)
-if not dm: raise RuntimeError(f"Bible.com page does not contain today's date: {ds}")
-tail=bs[dm.end():] if dm else bs
-rm=re.search(r"((?:[1-3]\s+)?[A-Za-z]+(?:\s+[A-Za-z]+)*)\s+(\d+:\d+(?:-\d+)?)\s+\(([^)]+)\)",tail)
-if not rm: raise RuntimeError("Could not find today's Verse of the Day reference")
-ref2=f"{clean(rm.group(1))} {rm.group(2)}"
-translation=rm.group(3) if rm else "NIV"
-vtext=""
-if rm:
- before=tail[:rm.start()]
- vtext=clean(before.split("This Weeks Bible Verses")[-1])[-700:]
- vtext=re.sub(r"^(?:(?:Share|Next)\s+)+", "", vtext, flags=re.I)
-if not vtext: raise RuntimeError("Could not find today's Verse of the Day text")
+bu="https://www.bible.com/verse-of-the-day"
+ref2,translation,vtext=parse_verse_of_day(html_page(bu),ds)
 (DATA/"daily-verse.json").write_text(json.dumps({"date":ds,"title":"Verse of the Day","reference":ref2,"translation":translation,"text":vtext,"source":bu},ensure_ascii=False,indent=2),encoding="utf-8")
 print("Updated",ds,ref,ref2)
