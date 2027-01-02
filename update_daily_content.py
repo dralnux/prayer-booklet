@@ -1,5 +1,5 @@
 import json,re,requests,os
-from datetime import date,datetime,timezone
+from datetime import date
 from pathlib import Path
 from bs4 import BeautifulSoup
 ROOT=Path(__file__).resolve().parents[1]; DATA=ROOT/"data"; DATA.mkdir(exist_ok=True)
@@ -9,30 +9,38 @@ def html_page(url):
  return r.text
 def html_text(url): return BeautifulSoup(html_page(url),"html.parser").get_text(" ",strip=True)
 def clean(s): return re.sub(r"\s+"," ",s or "").strip()
-def parse_verse_of_day(page,ds):
+def parse_verse_of_day(page,expected_date=None):
  soup=BeautifulSoup(page,"html.parser")
- date_tag=soup.find("time",attrs={"datetime":ds})
- if date_tag is None: raise RuntimeError(f"Bible.com page does not contain today's date: {ds}")
- section=date_tag.find_parent("section")
- if section is None: raise RuntimeError("Could not find today's Verse of the Day section")
  ref_re=re.compile(r"((?:[1-3]\s+)?[A-Za-z]+(?:\s+[A-Za-z]+)*)\s+(\d+:\d+(?:-\d+)?)")
- ref_tag=None; rm=None
- for p in section.find_all("p"):
-  rm=ref_re.fullmatch(clean(p.get_text(" ",strip=True)))
-  if rm:
-   ref_tag=p
-   break
- if not rm: raise RuntimeError("Could not find today's Verse of the Day reference")
- paragraphs=section.find_all("p")
- ref_index=paragraphs.index(ref_tag)
- text_tag=paragraphs[ref_index+1] if ref_index+1<len(paragraphs) else None
- vtext=clean(text_tag.get_text(" ",strip=True)) if text_tag else ""
- if not vtext: raise RuntimeError("Could not find today's Verse of the Day text")
- link=section.find("a",href=re.compile(r"/bible/"))
- tm=re.search(r"\.([A-Z0-9]+)(?:[?#].*)?$",link["href"]) if link else None
- if not tm: raise RuntimeError("Could not find today's Verse of the Day translation")
- return f"{clean(rm.group(1))} {rm.group(2)}",tm.group(1),vtext
-d=date.fromisoformat(os.getenv("CONTENT_DATE", datetime.now(timezone.utc).date().isoformat())); ds=d.isoformat()
+ for date_tag in soup.find_all("time",attrs={"datetime":True}):
+  ds=date_tag["datetime"][:10]
+  try:
+   date.fromisoformat(ds)
+  except ValueError:
+   continue
+  if expected_date and ds!=expected_date: continue
+  section=date_tag.find_parent("section")
+  if section is None: continue
+  paragraphs=section.find_all("p")
+  for index,p in enumerate(paragraphs[:-1]):
+   rm=ref_re.fullmatch(clean(p.get_text(" ",strip=True)))
+   if not rm: continue
+   vtext=clean(paragraphs[index+1].get_text(" ",strip=True))
+   link=section.find("a",href=re.compile(r"/bible/"))
+   tm=re.search(r"\.([A-Z0-9]+)(?:[?#].*)?$",link["href"]) if link else None
+   if vtext and tm:
+    return ds,f"{clean(rm.group(1))} {rm.group(2)}",tm.group(1),vtext
+ if expected_date:
+  raise RuntimeError(f"Bible.com page does not contain today's Verse of the Day: {expected_date}")
+ raise RuntimeError("Could not find a dated Verse of the Day on Bible.com")
+
+# Bible.com may still publish the previous local day's verse shortly after
+# midnight UTC. Use its published date unless a date was explicitly requested.
+requested_date=os.getenv("CONTENT_DATE")
+if requested_date: date.fromisoformat(requested_date)
+bu="https://www.bible.com/verse-of-the-day"
+ds,ref2,translation,vtext=parse_verse_of_day(html_page(bu),requested_date)
+d=date.fromisoformat(ds)
 
 # 1) Vatican News supplies the official liturgical Gospel reference for the date.
 vu=f"https://www.vaticannews.va/en/word-of-the-day/{d.year}/{d.month:02d}/{d.day:02d}.html"
@@ -55,8 +63,6 @@ if not gtext: raise RuntimeError("Bible API returned no Gospel text")
  "text_source":"https://bible-api.com/","text_source_note":"Complete Gospel displayed in the public-domain King James Version. Vatican News is the liturgical source for the day's Gospel reference."
 },ensure_ascii=False,indent=2),encoding="utf-8")
 
-# 3) Bible.com Verse of the Day
-bu="https://www.bible.com/verse-of-the-day"
-ref2,translation,vtext=parse_verse_of_day(html_page(bu),ds)
+# 2) Bible.com Verse of the Day
 (DATA/"daily-verse.json").write_text(json.dumps({"date":ds,"title":"Verse of the Day","reference":ref2,"translation":translation,"text":vtext,"source":bu},ensure_ascii=False,indent=2),encoding="utf-8")
 print("Updated",ds,ref,ref2)
