@@ -5,6 +5,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "videos.json"
@@ -12,10 +14,23 @@ PLAYLIST_ID = "PLA_KgzimUIuXyOcP5WtOYLwdCogSXYdgz"
 API_URL = "https://www.googleapis.com/youtube/v3"
 HEADERS = {"User-Agent": "Catholic-Prayers-GitHub-Action/1.0"}
 RSS_URL = "https://www.youtube.com/feeds/videos.xml"
+RETRY = Retry(
+    total=3,
+    connect=3,
+    read=3,
+    status=3,
+    backoff_factor=1,
+    status_forcelist=(429, 500, 502, 503, 504),
+    allowed_methods=frozenset({"GET"}),
+    respect_retry_after_header=True,
+    raise_on_status=False,
+)
+SESSION = requests.Session()
+SESSION.mount("https://", HTTPAdapter(max_retries=RETRY))
 
 
 def api_get(resource, **params):
-    response = requests.get(
+    response = SESSION.get(
         f"{API_URL}/{resource}",
         params={"key": os.environ["YOUTUBE_API_KEY"], **params},
         headers=HEADERS,
@@ -26,7 +41,7 @@ def api_get(resource, **params):
 
 
 def playlist_videos():
-    response = requests.get(
+    response = SESSION.get(
         RSS_URL,
         params={"playlist_id": PLAYLIST_ID},
         headers=HEADERS,
